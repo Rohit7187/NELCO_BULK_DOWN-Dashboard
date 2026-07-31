@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import path from 'path';
 
 export default defineConfig({
-  // 👇 IMPORTANT: set base to your repo name for GitHub Pages
+  // 👇 IMPORTANT: set base to your repo name
   base: '/NELCO_BULK_DOWN-Dashboard/',
   plugins: [react(), tailwindcss()],
   resolve: {
