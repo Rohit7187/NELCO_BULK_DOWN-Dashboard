@@ -1,0 +1,6 @@
+{
+  "name": "NELCO Ltd - NOC Network Operations Center",
+  "description": "NELCO Ltd - NOC (Network Operations Center) entry, tracking dashboard and telemetry portal for network outages and hub operations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
