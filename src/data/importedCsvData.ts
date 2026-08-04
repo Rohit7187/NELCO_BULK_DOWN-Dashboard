@@ -1,39 +1,28 @@
 import { IncidentReport, ACTUAL_REASONS } from '../types';
 import { NOC_ENGINEERS } from './nocEngineers';
 import { fixCorruptedDate } from '../utils/dateUtils';
-import { RAW_CSV_DATA } from './rawCsv';
 
-export { RAW_CSV_DATA };
-
-// Helper to map date string "01-Dec-24" or "02-Dec-24" or "03-Jan-25" to ISO format YYYY-MM-DD
-function parseCsvDate(dateStr: string): string {
+// Helper to map date string "01-Dec-24" → ISO format YYYY-MM-DD
+export function parseCsvDate(dateStr: string): string {
   return fixCorruptedDate(dateStr);
 }
 
-// Categorize raw text strictly to one of the 5 requested actual reasons:
-// 1. no common outage from hub end
-// 2. outage from hub end
-// 3. backhaul flapping issue
-// 4. backhaul down
-// 5. hardware-router faulty/down
-export function categorizeActualReason(colReason: string, info: string, brief: string, rca: string): typeof ACTUAL_REASONS[number] {
+// Categorize raw text strictly to one of the 5 requested actual reasons
+export function categorizeActualReason(
+  colReason: string,
+  info: string,
+  brief: string,
+  rca: string
+): typeof ACTUAL_REASONS[number] {
   const normCol = (colReason || '').trim().toLowerCase();
-  
+
   if (normCol === 'no common outage from hub end' || normCol === 'no common outage' || normCol === 'no common outage from hub') {
     return 'no common outage from hub end';
   }
-  if (normCol === 'outage from hub end') {
-    return 'outage from hub end';
-  }
-  if (normCol === 'backhaul flapping issue' || normCol === 'backhaul flapping') {
-    return 'backhaul flapping issue';
-  }
-  if (normCol === 'backhaul down') {
-    return 'backhaul down';
-  }
-  if (normCol === 'hardware-router faulty/down' || normCol === 'hardware router faulty') {
-    return 'hardware-router faulty/down';
-  }
+  if (normCol === 'outage from hub end') return 'outage from hub end';
+  if (normCol === 'backhaul flapping issue' || normCol === 'backhaul flapping') return 'backhaul flapping issue';
+  if (normCol === 'backhaul down') return 'backhaul down';
+  if (normCol === 'hardware-router faulty/down' || normCol === 'hardware router faulty') return 'hardware-router faulty/down';
 
   const combined = `${colReason} ${info} ${brief} ${rca}`.toLowerCase();
 
@@ -82,11 +71,10 @@ export function categorizeActualReason(colReason: string, info: string, brief: s
     return 'outage from hub end';
   }
 
-  // Default / primary category when no common outage is observed at hub
   return 'no common outage from hub end';
 }
 
-// Robust state-machine parser for full CSV text with multiline field & quote support
+// Robust state-machine parser for full CSV text
 export function parseFullCsv(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
@@ -100,7 +88,7 @@ export function parseFullCsv(csvText: string): string[][] {
     if (char === '"') {
       if (inQuotes && nextChar === '"') {
         currentField += '"';
-        i++; // skip escaped quote
+        i++;
       } else {
         inQuotes = !inQuotes;
       }
@@ -108,13 +96,9 @@ export function parseFullCsv(csvText: string): string[][] {
       currentRow.push(currentField.trim());
       currentField = '';
     } else if ((char === '\r' || char === '\n') && !inQuotes) {
-      if (char === '\r' && nextChar === '\n') {
-        i++;
-      }
+      if (char === '\r' && nextChar === '\n') i++;
       currentRow.push(currentField.trim());
-      if (currentRow.some(f => f.length > 0)) {
-        rows.push(currentRow);
-      }
+      if (currentRow.some(f => f.length > 0)) rows.push(currentRow);
       currentRow = [];
       currentField = '';
     } else {
@@ -124,35 +108,31 @@ export function parseFullCsv(csvText: string): string[][] {
 
   if (currentField.length > 0 || currentRow.length > 0) {
     currentRow.push(currentField.trim());
-    if (currentRow.some(f => f.length > 0)) {
-      rows.push(currentRow);
-    }
+    if (currentRow.some(f => f.length > 0)) rows.push(currentRow);
   }
 
   return rows;
 }
 
-// Legacy single line parser for compatibility
+// Legacy single line parser
 export function parseCsvLine(line: string): string[] {
   const parsed = parseFullCsv(line);
   return parsed.length > 0 ? parsed[0] : [];
 }
 
-// Helper parser for CSV text to IncidentReport array
+// Convert CSV text to IncidentReport array
 export function parseCsvTextToReports(csvText: string): IncidentReport[] {
   const rows = parseFullCsv(csvText);
   if (rows.length <= 1) return [];
 
   const reports: IncidentReport[] = [];
 
-  // Skip header (row 0)
   for (let i = 1; i < rows.length; i++) {
     const matches = rows[i];
-
     if (matches.length < 3) continue;
 
     const dateRaw = matches[0] || '';
-    if (!dateRaw || !dateRaw.trim()) continue;
+    if (!dateRaw.trim()) continue;
 
     const timeRaw = matches[1] || '12:00';
     const hubRaw = matches[2] || 'Mahape/DDN';
@@ -175,12 +155,18 @@ export function parseCsvTextToReports(csvText: string): IncidentReport[] {
     const engineer = NOC_ENGINEERS[engineerIndex];
 
     const report: IncidentReport = {
-      id: `INC-${isoDate.replace(/-/g, '')}-${(i).toString().padStart(3, '0')}`,
+      id: `INC-${isoDate.replace(/-/g, '')}-${i.toString().padStart(3, '0')}`,
       reportDate: isoDate,
       mailTime: timeRaw,
-      hubName: (hubRaw.includes('Mahape') && hubRaw.includes('DDN')) || hubRaw.includes('Mahape/DDN') ? 'MAHAPE/DDN' : hubRaw.includes('Mahape') ? 'MAHAPE' : hubRaw.includes('DDN') ? 'DDN' : 'MAHAPE/DDN',
-      customer: customer || 'Enterprise',
-      subCustomer: subCustomer || 'Banking',
+      hubName: (hubRaw.includes('Mahape') && hubRaw.includes('DDN')) || hubRaw.includes('Mahape/DDN')
+        ? 'MAHAPE/DDN'
+        : hubRaw.includes('Mahape')
+        ? 'MAHAPE'
+        : hubRaw.includes('DDN')
+        ? 'DDN'
+        : 'MAHAPE/DDN',
+      customer,
+      subCustomer,
       sentByCustomerMailId: sentBy,
       revertedBy: revertedBy || engineer.name,
       noOfSites: totalSites,
@@ -189,12 +175,18 @@ export function parseCsvTextToReports(csvText: string): IncidentReport[] {
       mailContainsBriefInfo: briefInfo || 'Detailed site IP status attached in response.',
       rfoRcaShared: rfoRca || 'Yes',
       hubReply: infoShared || `"${actualReasonMapped}"`,
-      rootCause: actualReasonMapped === 'hardware-router faulty/down' ? 'HARDWARE ISSUE' :
-                 actualReasonMapped === 'backhaul down' ? 'POWER FAILURE' :
-                 actualReasonMapped === 'backhaul flapping issue' ? 'PHYSICAL LAYER' :
-                 actualReasonMapped === 'outage from hub end' ? 'MAINTENANCE' : 'NO COMMON OUTAGE' as any,
+      rootCause:
+        actualReasonMapped === 'hardware-router faulty/down'
+          ? 'HARDWARE ISSUE'
+          : actualReasonMapped === 'backhaul down'
+          ? 'POWER FAILURE'
+          : actualReasonMapped === 'backhaul flapping issue'
+          ? 'PHYSICAL LAYER'
+          : actualReasonMapped === 'outage from hub end'
+          ? 'MAINTENANCE'
+          : ('NO COMMON OUTAGE' as any),
       nocEngineer: engineer,
-      status: (i % 5 === 0) ? 'INVESTIGATING' : (i % 7 === 0) ? 'OPEN' : 'RESOLVED',
+      status: i % 5 === 0 ? 'INVESTIGATING' : i % 7 === 0 ? 'OPEN' : 'RESOLVED',
       region: hubRaw.includes('DDN') ? 'North' : 'West',
       severity: totalSites > 500 ? 'CRITICAL' : totalSites > 150 ? 'MAJOR' : 'MINOR',
       resolutionNotes: `Log parsed from NOC dispatch sheet. Verified status for ${totalSites} sites.`
@@ -205,5 +197,3 @@ export function parseCsvTextToReports(csvText: string): IncidentReport[] {
 
   return reports;
 }
-
-export const PARSED_CSV_REPORTS: IncidentReport[] = parseCsvTextToReports(RAW_CSV_DATA);
